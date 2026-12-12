@@ -466,6 +466,7 @@ class App {
         <div class="f"><input id="pEmail" type="email" inputmode="email" autocomplete="email" placeholder="Your email (we send the key here)" aria-label="Your email"></div>
         <label class="btn pfile"><input id="pFile" type="file" accept="image/*" hidden><span id="pName">Choose screenshot</span></label>
         <button class="primary" id="pSend">Send to GlyphMotion</button>
+        <div class="pbar" id="pBar" hidden><i></i></div>
         <p class="hint" id="pMsg" role="status"></p>
       </div>` : ''}
       ${contactLinks() ? `<h3 class="step">${tg ? 'Or message us' : '2 · Send your email and transaction ID'}</h3><div class="btns">${contactLinks()}</div>` : ''}
@@ -489,16 +490,52 @@ class App {
         if (file.size > 10e6) { msg.textContent = 'That image is over 10 MB. Send a normal screenshot.'; return; }
         let last = 0; try { last = +localStorage.getItem('gms.proof.t') || 0; } catch (e) {}
         if (Date.now() - last < 120000) { msg.textContent = 'Already sent. You will get your key by email soon.'; return; }
-        const fd = new FormData();
-        fd.append('chat_id', C.telegram.chatId);
-        fd.append('caption', `GlyphMotion Pro payment\nEmail: ${email}\nPlan: ${months ? months + ' months' : 'lifetime'} · $${C.price.usd}\n\nnode tools/keygen.mjs issue ${email}${months ? ' ' + months : ' 0'}`);
-        fd.append('photo', file, file.name || 'payment.png');
-        ps.disabled = true; msg.textContent = 'Sending…';
-        let ok = false;
-        try { const r = await fetch(`https://api.telegram.org/bot${C.telegram.botToken}/sendPhoto`, { method: 'POST', body: fd }); ok = r.ok; if (!ok) { const j = await r.json().catch(() => ({})); msg.textContent = 'Could not send: ' + (j.description || r.status) + '. Try again in a minute.'; } }
-        catch (e) { ok = navigator.onLine !== false; if (!ok) msg.textContent = 'You are offline. Connect to the internet and try again.'; }   // online: the reply was hidden but the upload normally went through, so don't send twice
-        if (ok) { try { localStorage.setItem('gms.proof.t', String(Date.now())); } catch (e) {} msg.textContent = `Sent! Your licence key will come to ${email}, usually within a few hours. Then paste it in step 3.`; }
-        else ps.disabled = false;
+        const caption = `GlyphMotion Pro payment\nEmail: ${email}\nPlan: ${months ? months + ' months' : 'lifetime'} · $${C.price.usd}\n\nnode tools/keygen.mjs issue ${email}${months ? ' ' + months : ' 0'}`;
+        const bar = d.querySelector('#pBar'), fill = bar.firstElementChild;
+        const setP = (f, text) => { bar.hidden = false; fill.style.width = Math.round(f * 100) + '%'; msg.textContent = text; };
+        ps.disabled = true; setP(0.03, 'Preparing screenshot…');
+        // Shrink big screenshots first: faster on mobile data, and inside Telegram's photo limits.
+        const shrink = f => new Promise(res => {
+          const url = URL.createObjectURL(f), img = new Image();
+          img.onload = () => { const k = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight)); const cv = document.createElement('canvas');
+            cv.width = Math.max(1, Math.round(img.naturalWidth * k)); cv.height = Math.max(1, Math.round(img.naturalHeight * k));
+            const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
+            cv.toBlob(b => res(b || f), 'image/jpeg', 0.85); };
+          img.onerror = () => { URL.revokeObjectURL(url); res(f); };
+          img.src = url; });
+        const blob = await shrink(file);
+        const form = (field, method) => { const fd = new FormData(); fd.append('chat_id', C.telegram.chatId); fd.append('caption', caption); fd.append(field, blob, 'payment.jpg'); return [fd, method]; };
+        const base = `https://api.telegram.org/bot${C.telegram.botToken}/`;
+        const upload = ([fd, method]) => new Promise(res => {
+          const x = new XMLHttpRequest(); x.open('POST', base + method); x.timeout = 90000;
+          x.upload.onprogress = e => { if (e.lengthComputable) setP(0.05 + 0.9 * e.loaded / e.total, `Uploading… ${Math.round(100 * e.loaded / e.total)}%`); };
+          x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch (e) {} res({ status: x.status, ok: x.status === 200 && j.ok !== false, error: j.description }); };
+          x.onerror = () => res({ status: 0 }); x.ontimeout = () => res({ status: -1 });
+          x.send(fd); });
+        let r = await upload(form('photo', 'sendPhoto'));
+        if (r.status === 400) { setP(0.05, 'Retrying…'); r = await upload(form('document', 'sendDocument')); }   // odd sizes: send as a file instead
+        if (r.status === 0 && navigator.onLine !== false) {
+          // Browser blocked reading the reply (or the request). An opaque request still reaches Telegram.
+          // The browser would not let the page talk to Telegram directly, so post a real form into a hidden frame instead.
+          setP(0.5, 'Sending another way…');
+          r = await new Promise(res => {
+            const name = 'gmsup' + Date.now(), fr = document.createElement('iframe'), f = document.createElement('form');
+            fr.name = name; fr.hidden = true; f.hidden = true; f.method = 'POST'; f.enctype = 'multipart/form-data'; f.action = base + 'sendPhoto'; f.target = name;
+            const add = (k, v) => { const i = document.createElement('input'); i.type = 'hidden'; i.name = k; i.value = v; f.appendChild(i); };
+            add('chat_id', C.telegram.chatId); add('caption', caption);
+            const fi = document.createElement('input'); fi.type = 'file'; fi.name = 'photo';
+            try { const dt = new DataTransfer(); dt.items.add(new File([blob], 'payment.jpg', { type: blob.type || 'image/jpeg' })); fi.files = dt.files; } catch (e) { return res({ status: 0 }); }
+            f.appendChild(fi); document.body.append(fr, f);
+            const done = ok => { clearTimeout(t); setTimeout(() => { fr.remove(); f.remove(); }, 1000); res(ok ? { ok: true, unconfirmed: true } : { status: -1 }); };
+            const t = setTimeout(() => done(false), 90000);
+            fr.onload = () => done(true);
+            f.submit(); });
+        }
+        if (r.ok) { setP(1, `Sent! Your licence key will come to ${email}, usually within a few hours. Then paste it in step 3.`); try { localStorage.setItem('gms.proof.t', String(Date.now())); } catch (e) {} }
+        else { bar.hidden = true; ps.disabled = false;
+          msg.textContent = r.status === -1 ? 'The upload took too long. Check your internet and try again.'
+            : navigator.onLine === false ? 'You are offline. Connect to the internet and try again.'
+            : `Could not send${r.error ? ': ' + r.error : ''}. Try again in a minute.`; }
       };
       const go = d.querySelector('#lGo');
       if (go) go.onclick = async () => {

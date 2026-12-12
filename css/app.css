@@ -242,3 +242,5 @@ textarea.f{width:100%;height:auto;min-height:56px;padding:8px;resize:vertical;ou
 .pfile{justify-content:center;height:40px;cursor:pointer}
 .proof .primary{justify-content:center;height:40px}
 .proof .primary:disabled{opacity:.5}
+.pbar{height:6px;border-radius:3px;background:var(--bg2);overflow:hidden}
+.pbar i{display:block;height:100%;width:0;background:var(--green);transition:width .2s}
