@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>GlyphMotion Studio</title>
+<meta name="claude:search" content="GlyphMotion Studio is a browser-based typography and logo design editor. You type words, convert them into real vector outlines, and reshape letters with pen, anchor and Bézier tools, boolean operations, layers, alignment and snapping, then export transparent PNG or editable SVG. It looks like a clean white design app with a floating black toolbar and green selection, similar to Figma or Illustrator, and works with touch on Android.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#ffffff">
+<meta name="description" content="Free online logo and typography editor. Turn words into vector logos with pen, Bézier, boolean and shape-builder tools, gradients and effects. Export PNG and SVG. Works on phone and desktop.">
+<meta property="og:title" content="GlyphMotion Studio: free logo &amp; typography editor">
+<meta property="og:description" content="Turn words into logos in your browser. Pen, Bézier, shape builder, gradients, effects, PNG and SVG export. Works on Android.">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app" class="booting">
+  <header id="top">
+    <div class="brand">
+      <svg width="26" height="26" viewBox="0 0 64 64" aria-hidden="true"><circle class="ring" cx="28" cy="36" r="17" fill="none" stroke-width="7"/><g transform="translate(40 21) rotate(-45)"><path d="M0 0C7-9 20-9 26 0C20 9 7 9 0 0Z" fill="#22bf5c"/><path d="M3 0H21" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></g></svg>
+      <span class="wm">GlyphMotion <b>Studio</b></span>
+    </div>
+    <button class="ib" id="menuBtn" aria-label="Menu" aria-haspopup="menu"></button>
+    <nav id="menubar" aria-label="Main menu"></nav>
+    <input id="docName" aria-label="Project name" value="Untitled" spellcheck="false" autocomplete="off">
+    <span id="saveState" class="muted" aria-live="polite"></span>
+    <div class="grow"></div>
+    <button class="ib" id="cmdBtn" aria-label="Search commands" title="Search commands (Ctrl+K)"></button>
+    <button class="ib" id="undoBtn" aria-label="Undo" title="Undo (Ctrl+Z)"></button>
+    <button class="ib" id="redoBtn" aria-label="Redo" title="Redo (Ctrl+Shift+Z)"></button>
+    <button class="zoom" id="zoomBtn" aria-label="Zoom options" aria-haspopup="menu">100%</button>
+    <button class="gopro" id="proBtn" hidden>Go Pro</button>
+    <claude-share></claude-share>
+    <button class="primary" id="exportBtn"><span class="ib-in"></span><span class="lbl">Export</span></button>
+    <button class="ib" id="panelBtn" aria-label="Toggle panel" title="Toggle panel"></button>
+  </header>
+
+  <main id="stage">
+    <div id="grid" aria-hidden="true"></div>
+    <canvas id="cv" resize></canvas>
+    <canvas id="rulerX" class="ruler" aria-label="Horizontal ruler: drag down to add a guide"></canvas>
+    <canvas id="rulerY" class="ruler" aria-label="Vertical ruler: drag right to add a guide"></canvas>
+    <div id="rulerC" class="ruler"></div>
+    <div id="scopeBar" hidden><span>Editing inside <b id="scopeName">group</b></span><button id="scopeExit">Done</button></div>
+    <nav id="tools" aria-label="Tools"></nav>
+    <div id="quick" aria-label="Quick actions"></div>
+    <div id="zoomHud" class="muted"></div>
+    <div id="status" class="muted" aria-live="off"></div>
+    <div id="boot"><img src="assets/logo.svg" alt="" width="44" height="44"><div class="bar"><i></i></div><p id="bootMsg">Loading fonts…</p></div>
+  </main>
+
+  <aside id="panel" aria-label="Properties">
+    <div class="sheetGrip" id="grip" aria-hidden="true"><i></i></div>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tabDesign" aria-selected="true">Design</button>
+      <button role="tab" id="tabLayers" aria-selected="false">Layers</button>
+    </div>
+    <div class="pane" id="design"></div>
+    <div class="pane" id="layers" hidden></div>
+  </aside>
+</div>
+
+<div id="menus"></div>
+<div id="dialog" class="scrim" hidden><div class="dlg" role="dialog" aria-modal="true"></div></div>
+<div id="textEdit" hidden>
+  <textarea id="textInput" rows="1" spellcheck="false" aria-label="Edit text"></textarea>
+  <button id="textDone" class="primary sm">Done</button>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="fileIn" accept=".gms,.json,.svg,image/svg+xml" hidden>
+
+<script src="https://cdn.jsdelivr.net/npm/paper@0.12.18/dist/paper-core.min.js" integrity="sha384-5xO9+1qn4YMiiJANsLjYAQF59gryh2kfv6W9egIyBASZPS6X/R9aMEcKz356WZSo" crossorigin="anonymous" onerror="document.getElementById('bootMsg').textContent='Could not load the vector engine. Check your connection and reload.'"></script>
+<script src="https://cdn.jsdelivr.net/npm/clipper-lib@6.4.2/clipper.js" integrity="sha384-oV9/r5hoq7qHFHfbghYwt50E2fe8J20vXRW0eIGQl20k40zMEAhSXMCh9ANASVB9" crossorigin="anonymous" defer></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
