@@ -18,10 +18,16 @@ const arg = String(process.argv[2] || '').trim();
 
 let bot = { botToken: T.botToken || '', chatId: T.chatId || '' };
 if (!bot.botToken && fs.existsSync(STORE)) bot = JSON.parse(fs.readFileSync(STORE, 'utf8'));
-if (!bot.botToken || !bot.chatId) { console.error('Connect Telegram first: node tools/telegram.mjs <bot token>'); process.exit(1); }
-fs.mkdirSync(path.dirname(STORE), { recursive: true, mode: 0o700 });
-fs.writeFileSync(STORE, JSON.stringify(bot), { mode: 0o600 });
+if (arg !== 'test' && (!bot.botToken || !bot.chatId)) { console.error('Connect Telegram first: node tools/telegram.mjs <bot token>'); process.exit(1); }
+if (bot.botToken) { fs.mkdirSync(path.dirname(STORE), { recursive: true, mode: 0o700 }); fs.writeFileSync(STORE, JSON.stringify(bot), { mode: 0o600 }); }
 
+if (arg === 'test') {
+  if (!T.relay) { console.error('No relay connected yet. Run: node tools/relay.mjs <web app URL>'); process.exit(1); }
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const r = await fetch(T.relay, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ email: 'test@glyphmotion.test', months: 3, price: C.price.usd, image: png }) }).then(x => x.text()).catch(e => 'ERROR ' + e);
+  console.log('Relay answered: ' + r.slice(0, 300) + (r.includes('"ok":true') ? '\n\nWorking. Check Telegram for a test photo.' : '\n\nNot working yet. Send this output to get help.'));
+  process.exit(0);
+}
 if (!arg) {
   const code = `// GlyphMotion Studio payment relay. Paste ALL of this into script.google.com, then Deploy > New deployment > Web app.
 const TOKEN = ${JSON.stringify(bot.botToken)};

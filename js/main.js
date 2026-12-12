@@ -524,6 +524,20 @@ class App {
             x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch (e) {} res({ status: x.status, ok: x.status === 200 && j.ok === true, error: j.error || (x.status !== 200 ? 'server ' + x.status : 'no reply') }); };
             x.onerror = () => res({ status: 0, error: 'network error' }); x.ontimeout = () => res({ status: -1 });
             x.send(body); });   // sent as text/plain, so no CORS preflight
+          if (r.status === 0 && navigator.onLine !== false) {
+            // Some browsers refuse the page's own request. A plain form post is a normal navigation, which they allow.
+            // enctype text/plain sends "name=value": the '=' falls inside a JSON string, so the relay still reads valid JSON.
+            setP(0.6, 'Sending another way…');
+            r = await new Promise(res => {
+              const name = 'gmsrl' + Date.now(), fr = document.createElement('iframe'), f = document.createElement('form'), i = document.createElement('input');
+              fr.name = name; fr.hidden = true; f.hidden = true; f.method = 'POST'; f.enctype = 'text/plain'; f.action = relay; f.target = name;
+              const cut = body.indexOf('"image":"') + 9;
+              i.type = 'hidden'; i.name = body.slice(0, cut - 9) + '"_pad":"'; i.value = '",' + body.slice(cut - 9);
+              f.appendChild(i); document.body.append(fr, f);
+              const t = setTimeout(() => { fr.remove(); f.remove(); res({ status: -1 }); }, 120000);
+              fr.onload = () => { clearTimeout(t); setTimeout(() => { fr.remove(); f.remove(); }, 1000); res({ ok: true }); };
+              f.submit(); });
+          }
         } else r = await upload(form('photo', 'sendPhoto'));
         if (!relay && r.status === 400) { setP(0.05, 'Retrying…'); r = await upload(form('document', 'sendDocument')); }   // odd sizes: send as a file instead
         if (!relay && r.status === 0 && navigator.onLine !== false) {
