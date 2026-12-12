@@ -439,7 +439,8 @@ class App {
     const C = CONFIG, has = v => v && String(v).trim();
     const bin = has(C.binance.payId) || has(C.binance.payLink) || has(C.binance.usdtAddress), loc = ['easypaisa', 'nayapay', 'sadapay'].some(k => has(C.local[k]));
     let tab = bin ? 'binance' : 'local';
-    const tg = C.telegram && has(C.telegram.botToken) && has(C.telegram.chatId);
+    const relay = C.telegram && has(C.telegram.relay) ? C.telegram.relay : '';
+    const tg = !!relay || (C.telegram && has(C.telegram.botToken) && has(C.telegram.chatId));
     const months = C.plan && C.plan.months !== undefined ? Number(C.plan.months) : 3;
     const row = (label, v) => has(v) ? `<div class="payrow"><span>${esc(label)}</span><b>${esc(v)}</b><button class="btn" data-copy="${esc(v)}">${icon('copy', 15)}Copy</button></div>` : '';
     const contactLinks = () => {
@@ -512,9 +513,20 @@ class App {
           x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch (e) {} res({ status: x.status, ok: x.status === 200 && j.ok !== false, error: j.description }); };
           x.onerror = () => res({ status: 0 }); x.ontimeout = () => res({ status: -1 });
           x.send(fd); });
-        let r = await upload(form('photo', 'sendPhoto'));
-        if (r.status === 400) { setP(0.05, 'Retrying…'); r = await upload(form('document', 'sendDocument')); }   // odd sizes: send as a file instead
-        if (r.status === 0 && navigator.onLine !== false) {
+        let r;
+        if (relay) {
+          // Google Apps Script relay (tools/relay.mjs): it holds the bot token and forwards to Telegram.
+          const dataUrl = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result)); fr.onerror = () => res(''); fr.readAsDataURL(blob); });
+          const body = JSON.stringify({ email, plan: months ? months + ' months' : 'lifetime', months, price: C.price.usd, image: dataUrl.split(',')[1] || '' });
+          r = await new Promise(res => {
+            const x = new XMLHttpRequest(); x.open('POST', relay); x.timeout = 120000;
+            x.upload.onprogress = e => { if (e.lengthComputable) setP(0.05 + 0.85 * e.loaded / e.total, `Uploading… ${Math.round(100 * e.loaded / e.total)}%`); };
+            x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch (e) {} res({ status: x.status, ok: x.status === 200 && j.ok === true, error: j.error || (x.status !== 200 ? 'server ' + x.status : 'no reply') }); };
+            x.onerror = () => res({ status: 0, error: 'network error' }); x.ontimeout = () => res({ status: -1 });
+            x.send(body); });   // sent as text/plain, so no CORS preflight
+        } else r = await upload(form('photo', 'sendPhoto'));
+        if (!relay && r.status === 400) { setP(0.05, 'Retrying…'); r = await upload(form('document', 'sendDocument')); }   // odd sizes: send as a file instead
+        if (!relay && r.status === 0 && navigator.onLine !== false) {
           // Browser blocked reading the reply (or the request). An opaque request still reaches Telegram.
           // The browser would not let the page talk to Telegram directly, so post a real form into a hidden frame instead.
           setP(0.5, 'Sending another way…');
